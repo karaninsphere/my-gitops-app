@@ -35,12 +35,12 @@ pipeline {
             steps {
                 script {
                     sh """
-                        docker build \
-                            --build-arg BUILD_VERSION=${BUILD_VERSION} \
-                            --build-arg BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ') \
-                            --build-arg VCS_REF=${env.GIT_COMMIT.take(8)} \
-                            -t ${IMAGE_NAME}:${BUILD_VERSION} \
-                            -t ${IMAGE_NAME}:latest \
+                        docker build \\
+                            --build-arg BUILD_VERSION=\${BUILD_VERSION} \\
+                            --build-arg BUILD_DATE=\$(date -u +'%Y-%m-%dT%H:%M:%SZ') \\
+                            --build-arg VCS_REF=\${GIT_COMMIT.take(8)} \\
+                            -t ${IMAGE_NAME}:${BUILD_VERSION} \\
+                            -t ${IMAGE_NAME}:latest \\
                             .
                     """
                 }
@@ -52,7 +52,7 @@ pipeline {
                 script {
                     sh """
                         # Run container in background
-                        docker run -d --name test-${BUILD_VERSION} -p 8081:80 ${IMAGE_NAME}:${BUILD_VERSION}
+                        docker run -d --name test-\${BUILD_VERSION} -p 8081:80 ${IMAGE_NAME}:${BUILD_VERSION}
                         
                         # Wait for container to be ready
                         sleep 5
@@ -61,8 +61,8 @@ pipeline {
                         curl -f http://localhost:8081 || exit 1
                         
                         # Clean up
-                        docker stop test-${BUILD_VERSION}
-                        docker rm test-${BUILD_VERSION}
+                        docker stop test-\${BUILD_VERSION}
+                        docker rm test-\${BUILD_VERSION}
                     """
                 }
             }
@@ -72,7 +72,7 @@ pipeline {
             steps {
                 withCredentials([file(credentialsId: 'gcp-sa-key', variable: 'GCP_KEY')]) {
                     sh """
-                        gcloud auth activate-service-account --key-file=${GCP_KEY}
+                        gcloud auth activate-service-account --key-file=\${GCP_KEY}
                         gcloud config set project ${PROJECT_ID}
                         gcloud auth configure-docker ${ARTIFACT_REGISTRY_REGION}-docker.pkg.dev --quiet
                     """
@@ -87,9 +87,9 @@ pipeline {
                         sh """
                             if ! gcloud artifacts repositories describe ${REPO_NAME} --location=${ARTIFACT_REGISTRY_REGION} --quiet 2>/dev/null; then
                                 echo "Creating Artifact Registry repository..."
-                                gcloud artifacts repositories create ${REPO_NAME} \
-                                    --repository-format=docker \
-                                    --location=${ARTIFACT_REGISTRY_REGION} \
+                                gcloud artifacts repositories create ${REPO_NAME} \\
+                                    --repository-format=docker \\
+                                    --location=${ARTIFACT_REGISTRY_REGION} \\
                                     --description="CI/CD pipeline images for my-app"
                                 echo "Repository created successfully!"
                             else
@@ -120,7 +120,7 @@ pipeline {
                     withCredentials([string(credentialsId: 'github-token', variable: 'GITHUB_TOKEN')]) {
                         sh """
                             rm -rf gitops-manifests
-                            git clone https://${GITHUB_TOKEN}@github.com/karaninsphere/gitops-manifests.git
+                            git clone https://\${GITHUB_TOKEN}@github.com/karaninsphere/gitops-manifests.git
                             cd gitops-manifests
                             
                             # Update image tag in manifest
@@ -143,21 +143,21 @@ pipeline {
                 script {
                     withCredentials([string(credentialsId: 'argocd-password', variable: 'ARGO_PASS')]) {
                         sh """
-                            argocd login localhost:8443 \
-                                --username admin \
-                                --password ${ARGO_PASS} \
-                                --insecure \
+                            argocd login localhost:8443 \\
+                                --username admin \\
+                                --password \${ARGO_PASS} \\
+                                --insecure \\
                                 --grpc-web
                             
-                            argocd app sync my-cloud-run-app \
-                                --force \
-                                --prune \
+                            argocd app sync my-cloud-run-app \\
+                                --force \\
+                                --prune \\
                                 --timeout 300
                             
-                            argocd app wait my-cloud-run-app \
-                                --timeout 300 \
-                                --health \
-                                --operation \
+                            argocd app wait my-cloud-run-app \\
+                                --timeout 300 \\
+                                --health \\
+                                --operation \\
                                 --sync
                             
                             argocd app get my-cloud-run-app
